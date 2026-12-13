@@ -26,6 +26,7 @@ button{font:inherit;color:inherit}
 #app{position:fixed;inset:0}
 #view{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab;background:#bcd3e6}
 #view:active{cursor:grabbing}
+#vig{position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse at center,rgba(0,0,0,0) 62%,rgba(0,0,0,.28) 100%)}
 </style>
 </head>
 <body>
@@ -105,6 +106,7 @@ button{font:inherit;color:inherit}
   <canvas id="map" width="376" height="376"></canvas>
 </aside>
 <button id="mapToggle" class="panel" aria-expanded="false">Karte</button>
+<div id="vig"></div>
 <div id="stick" aria-hidden="true"><i></i></div>
 <div id="pad" aria-label="Schritt gehen"><button class="u" data-d="0,1" title="Schritt vor" aria-label="Schritt vor">▲</button><button class="l" data-d="-1,0" title="Schritt links" aria-label="Schritt links">◀</button><button class="d" data-d="0,-1" title="Schritt zurück" aria-label="Schritt zurück">▼</button><button class="r" data-d="1,0" title="Schritt rechts" aria-label="Schritt rechts">▶</button></div>
 <div id="tgt"></div>
@@ -161,12 +163,12 @@ const LV=[
   ]},
 { name:'Ebene 2', o:[657,995], groundY:-14-LEVEL_H,
   rooms:[
-   {id:'bad',name:'Wannenbad',type:'wet',pts:[[125,985],[470,985],[470,1255],[125,1255]],spawn:[400,1075,1.5708],lights:[[300,1090]]},
+   {id:'bad',name:'Wannenbad',type:'wet',slope:{ax:0,hi:470,lo:125,hh:2.6,hl:2.2},pts:[[125,985],[470,985],[470,1255],[125,1255]],spawn:[400,1075,1.5708],lights:[[300,1090]]},
    {id:'log',name:'Loggia',type:'loggia',rail:true,pts:[[495,655],[670,655],[670,940],[495,940]],spawn:[582,885,0],lights:[]},
    {id:'flur2',name:'Flur',type:'living',pts:[[470,940],[670,940],[670,965],[740,1000],[740,1115],[470,1115]],spawn:[560,1030,-1.5708],lights:[[580,1030]]},
    {id:'tr2',name:'Treppe',type:'stair2',hole:[500,1195,210,125],pts:[[470,1115],[740,1115],[740,1335],[470,1335]],spawn:[605,1150,3.1416],lights:[[605,1160]]},
-   {id:'schlaf',name:'Schlafzimmer',type:'living',wall:'schlaf',pts:[[670,655],[1070,655],[1070,885],[1190,885],[1190,1022],[790,1022],[740,1000],[670,965]],spawn:[760,770,-1.5708],lights:[[930,790],[1120,950]]},
-   {id:'kind',name:'Arbeits- und Kinderzimmer',type:'living',pts:[[740,1000],[790,1022],[1190,1022],[1190,1335],[740,1335]],spawn:[800,1160,-1.5708],lights:[[960,1130],[960,1260]]}
+   {id:'schlaf',name:'Schlafzimmer',type:'living',wall:'schlaf',slope:{ax:0,hi:670,lo:1190,hh:2.6,hl:2.2},pts:[[670,655],[1070,655],[1070,885],[1190,885],[1190,1022],[790,1022],[740,1000],[670,965]],spawn:[760,770,-1.5708],lights:[[930,790],[1120,950]]},
+   {id:'kind',name:'Arbeits- und Kinderzimmer',type:'living',slope:{ax:1,hi:1022,lo:1335,hh:2.6,hl:2.2},pts:[[740,1000],[790,1022],[1190,1022],[1190,1335],[740,1335]],spawn:[800,1160,-1.5708],lights:[[960,1130],[960,1260]]}
   ],
   openings:[
    {a:[507,940],b:[573,940],t:'door'},
@@ -276,6 +278,10 @@ function mkTex(kind,o){
   if(o.rot){t.center.set(.5,.5);t.rotation=Math.PI/4;}
   texCache[key]=t; return t;
 }
+let _pb=null;
+function plasterBump(){ if(_pb)return _pb; const c=document.createElement('canvas'); c.width=c.height=256; const g=c.getContext('2d'); g.fillStyle='#808080'; g.fillRect(0,0,256,256);
+  for(let i=0;i<9000;i++){ const v=100+Math.random()*56|0; g.fillStyle='rgba('+v+','+v+','+v+',.55)'; const r=.6+Math.random()*2.2; g.beginPath(); g.arc(Math.random()*256,Math.random()*256,r,0,7); g.fill(); }
+  _pb=new THREE.CanvasTexture(c); _pb.wrapS=_pb.wrapT=THREE.RepeatWrapping; _pb.repeat.set(2,1.2); _pb.anisotropy=4; return _pb; }
 function mat(color,rough=.8,metal=0){const m=new THREE.MeshStandardMaterial({roughness:rough,metalness:metal});m.color.copy(lin(color));m.envMapIntensity=.3;return m;}
 const M={
   floor:mat('#fff',.7), tile:mat('#fff',.35), deck:mat('#fff',.85), tileOut:mat('#fff',.8), stairWood:mat('#fff',.6),
@@ -357,9 +363,16 @@ function buildLevel(def,idx){
     const fm=room.type==='wet'?M.tile:room.type==='terrace'?M.deck:room.type==='loggia'?M.tileOut:room.type==='stair'||room.type==='stair2'?M.stairWood:M.floor;
     const fl=new THREE.Mesh(geo,fm); fl.receiveShadow=true; L.group.add(fl);
     if(room.type!=='terrace'&&room.type!=='loggia'){
-      const ch=room.wh||H; const ce=new THREE.Mesh(geo,M.ceil); ce.position.y=ch; ce.castShadow=true; ce.receiveShadow=true; L.ceils.add(ce);
+      const ch=room.wh||H; let cg=geo;
+      room.ceilY=()=>ch;
+      if(room.slope){ const sl=room.slope; cg=geo.clone(); const ps=cg.attributes.position;
+        const cyf=(x,z)=>{ const c=sl.ax===0?x*K+o[0]:z*K+o[1]; const t=Math.max(0,Math.min(1,(c-sl.hi)/(sl.lo-sl.hi))); return sl.hh+(sl.hl-sl.hh)*t; };
+        room.ceilY=cyf;
+        for(let i=0;i<ps.count;i++) ps.setY(i,cyf(ps.getX(i),ps.getZ(i)));
+        ps.needsUpdate=true; cg.computeVertexNormals(); }
+      const ce=new THREE.Mesh(cg,M.ceil); ce.position.y=room.slope?0:ch; ce.castShadow=true; ce.receiveShadow=true; L.ceils.add(ce);
     }
-    room.wallMat=mat('#fff',.95);
+    room.wallMat=mat('#fff',.95); room.wallMat.bumpMap=plasterBump(); room.wallMat.bumpScale=.025;
     room.floorMesh=fl;
     const wh=room.rail?1.05:(room.wh||H);
     const sgn=polyArea(pts)>0?1:-1;
@@ -399,7 +412,7 @@ function buildLevel(def,idx){
       let cur=0;
       const nry=Math.atan2(n[0],n[1]);
       const ao=(t0,t1)=>{ if(room.rail||t1-t0<.15)return; const tm=(t0+t1)/2,px=A[0]+d[0]*tm+n[0]*(T+.004),pz=A[1]+d[1]*tm+n[1]*(T+.004);
-        aoStrip(L.group,px,pz,t1-t0,nry,.09+.225,false); if(!room.noCeil&&room.type!=='terrace')aoStrip(L.group,px,pz,t1-t0,nry,wh-.225,true); };
+        aoStrip(L.group,px,pz,t1-t0,nry,.09+.225,false); if(!room.noCeil&&room.type!=='terrace'&&!room.slope)aoStrip(L.group,px,pz,t1-t0,nry,wh-.225,true); };
       const solid=(t0,t1)=>{P(t0,t1,0,wh,wm);skirt(t0,t1);seg(t0,t1);ao(t0,t1);};
       ops.forEach(op=>{
         if(op.t0>cur)solid(cur,op.t0);
@@ -442,6 +455,11 @@ function buildLevel(def,idx){
           bx(L.group,M.metal,hx+dv[0]*(lw-.09)-dv[1]*.0,.98,hz+dv[1]*(lw-.09),.1,.022,.07,ryl,false);
         }
         if(op.t==='win'){ bx(L.group,M.frame,cx+n[0]*.07,sill-.035,cz+n[1]*.07,w+.1,.035,.2,ry,false); }
+        if((op.t==='win'||op.t==='french')&&room.type==='living'){
+          const nz=T+.07, px_=(t)=>A[0]+d[0]*t+n[0]*nz, pz_=(t)=>A[1]+d[1]*t+n[1]*nz, ch_=top+.14;
+          [[op.t0-.2,.32],[op.t1+.2,.32]].forEach(([tc,cw])=>bx(L.furn,M.fabricC,px_(tc),.02,pz_(tc),cw,ch_,.06,ry,false));
+          bx(L.furn,M.metal,px_(tm),ch_+.02,pz_(tm),w+.8,.02,.02,ry,false);
+        }
         if(op.t==='entry'){
           const lf=bx(L.group,M.entry,cx,0,cz,w-.1,top-.02,.05,ry);
           const hx=A[0]+d[0]*(op.t0+.12)+n[0]*(T/2+.05), hz=A[1]+d[1]*(op.t0+.12)+n[1]*(T/2+.05);
@@ -455,8 +473,8 @@ function buildLevel(def,idx){
     /* Deckenlichter und Punktlichter */
     room.lights.forEach(lp=>{
       const m=toM(lp), y=lp[2]||(H-.3);
-      const pl=new THREE.PointLight(0xffe2b8,.3,9,2); pl.position.set(m[0],y,m[1]); L.group.add(pl); L.lights.push(pl);
-      if(room.type!=='stair'&&!lp[2]){ const dsc=new THREE.Mesh(new THREE.CylinderGeometry(.13,.13,.025,18),M.lampM); dsc.position.set(m[0],H-.0125,m[1]); L.group.add(dsc);}
+      const cyL=room.slope?room.ceilY(m[0],m[1]):H; const pl=new THREE.PointLight(0xffe2b8,.3,9,2); pl.position.set(m[0],lp[2]?y:cyL-.3,m[1]); L.group.add(pl); L.lights.push(pl);
+      if(room.type!=='stair'&&!lp[2]){ const dsc=new THREE.Mesh(new THREE.CylinderGeometry(.13,.13,.025,18),M.lampM); dsc.position.set(m[0],cyL-.0125,m[1]); L.group.add(dsc);}
     });
   });
 
@@ -538,12 +556,11 @@ function buildLevel(def,idx){
     L.boxes.push([sk.cx-sk.w/2,sk.cz-.2,sk.cx+sk.w/2,sk.cz+.2]);
     const wm=rect(336,1148,62,84); bx(F,M.white,wm.cx,0,wm.cz,wm.w,.85,wm.d); bx(F,M.dark,wm.cx,.4,wm.cz+wm.d/2,.34,.34,.01,0,false);
     L.boxes.push([wm.cx-wm.w/2,wm.cz-wm.d/2,wm.cx+wm.w/2,wm.cz+wm.d/2]);
-    /* Treppenöffnung mit Stufen nach unten und Glasbrüstung */
+    /* Treppenöffnung mit Stufen nach unten, ohne Brüstung */
     const h=rect(500,1195,210,125);
     bx(F,M.void,h.cx,-LEVEL_H-.05,h.cz,h.w,.05,h.d,0,false);
     for(let k=0;k<9;k++){ const sz=h.z+h.d*(k/9)+h.d/18; bx(F,M.stairWood,h.cx,-.28*(k+1)-.04,sz,h.w-.04,.04,h.d/9-.01,0,false); }
     const gr=(cx,cz,w,d)=>{bx(F,M.rail,cx,0,cz,w,1.0,d,0,false); bx(F,M.dark,cx,1.0,cz,w,.04,d+.03,0,false);};
-    gr(h.cx,h.z,h.w,.03); gr(h.x,h.cz,.03,h.d); gr(h.x+h.w,h.cz,.03,h.d);
   }
 
   const fixedCount=L.boxes.length;
@@ -661,7 +678,7 @@ let curRoom=null;
 function applyStyle(key){
   const s=ST[key]; styleKey=key;
   const fl=s.floor;
-  M.floor.map=mkTex(fl.k,fl); M.floor.map.repeat.set(.5,.5); M.floor.color.set('#ffffff'); M.floor.envMapIntensity=.4; M.floor.needsUpdate=true;
+  M.floor.map=mkTex(fl.k,fl); M.floor.map.repeat.set(.5,.5); M.floor.bumpMap=M.floor.map; M.floor.bumpScale=.06; M.floor.color.set('#ffffff'); M.floor.envMapIntensity=.4; M.floor.needsUpdate=true;
   M.tile.map=mkTex('tile',{base:s.tile.base,grout:s.tile.grout,n:4}); M.tile.map.repeat.set(1/1.2,1/1.2); M.tile.needsUpdate=true;
   M.tileOut.map=mkTex('tile',{base:'#a8a8a2',grout:'#80807a',n:3}); M.tileOut.map.repeat.set(1/1.2,1/1.2); M.tileOut.needsUpdate=true;
   M.deck.map=mkTex('deck',{base:s.deck}); M.deck.map.repeat.set(.5,.5); M.deck.needsUpdate=true;
