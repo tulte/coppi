@@ -177,19 +177,19 @@ const LV=[
   rooms:[
    {id:'bad',name:'Wannenbad',type:'wet',slope:{ax:0,hi:470,lo:125,hh:2.6,hl:2.2},pts:[[125,985],[470,985],[470,1255],[125,1255]],spawn:[400,1075,1.5708],lights:[[300,1090]]},
    {id:'log',name:'Loggia',type:'loggia',rail:true,pts:[[495,655],[670,655],[670,940],[495,940]],spawn:[582,885,0],lights:[]},
-   {id:'flur2',name:'Flur',type:'living',pts:[[470,940],[670,940],[670,965],[740,1000],[740,1115],[470,1115]],spawn:[560,1030,-1.5708],lights:[[580,1030]]},
-   {id:'tr2',name:'Treppe',type:'stair2',hole:[500,1195,210,125],pts:[[470,1115],[740,1115],[740,1335],[470,1335]],spawn:[605,1150,3.1416],lights:[[605,1160]]},
-   {id:'schlaf',name:'Schlafzimmer',type:'living',wall:'schlaf',slope:{ax:0,hi:670,lo:1190,hh:2.6,hl:2.2},pts:[[670,655],[1070,655],[1070,885],[1190,885],[1190,1022],[790,1022],[740,1000],[670,965]],spawn:[760,770,-1.5708],lights:[[930,790],[1120,950]]},
-   {id:'kind',name:'Arbeits- und Kinderzimmer',type:'living',slope:{ax:1,hi:1022,lo:1335,hh:2.6,hl:2.2},pts:[[740,1000],[790,1022],[1190,1022],[1190,1335],[740,1335]],spawn:[800,1160,-1.5708],lights:[[960,1130],[960,1260]]}
+   {id:'flur2',name:'Flur',type:'living',pts:[[470,940],[740,940],[740,1215],[470,1215]],spawn:[560,1060,-1.5708],lights:[[560,1010],[610,1150]]},
+   {id:'tr2',name:'Treppe',type:'stair2',hole:[500,1237,210,78],pts:[[470,1215],[740,1215],[740,1335],[470,1335]],spawn:[605,1260,3.1416],lights:[[605,1275]]},
+   {id:'schlaf',name:'Schlafzimmer',type:'living',wall:'schlaf',slope:{ax:0,hi:670,lo:1190,hh:2.6,hl:2.2},pts:[[670,655],[1070,655],[1070,885],[1190,885],[1190,1050],[740,1050],[740,940],[670,940]],spawn:[760,770,-1.5708],lights:[[930,790],[1120,950]]},
+   {id:'kind',name:'Arbeits- und Kinderzimmer',type:'living',slope:{ax:1,hi:1050,lo:1335,hh:2.6,hl:2.2},pts:[[740,1050],[1190,1050],[1190,1335],[740,1335]],spawn:[800,1160,-1.5708],lights:[[960,1130],[960,1260]]}
   ],
   openings:[
    {a:[507,940],b:[573,940],t:'door'},
    {a:[470,1017],b:[470,1103],t:'door'},
-   {a:[680,969],b:[734,996],t:'door'},
-   {a:[740,1027],b:[740,1113],t:'door'},
+   {a:[740,952],b:[740,1040],t:'door'},
+   {a:[740,1085],b:[740,1175],t:'door'},
    {a:[792,655],b:[1013,655],t:'win'},
    {a:[900,1335],b:[1040,1335],t:'win'},
-   {a:[482,1115],b:[728,1115],t:'open'}
+   {a:[482,1215],b:[728,1215],t:'open'}
   ]}
 ];
 const OPEN={ door:[0,2.05], open:[0,2.2], wide:[0,SHAFT], entry:[0,2.05], win:[0.9,2.15], french:[0.12,2.3], fdoor:[0,2.15], gdoor:[0,2.3] };
@@ -936,7 +936,7 @@ function frame(now){
     /* Treppen-Übergänge */
     const o=LV[levelIdx].o, px=P.x*K+o[0], py=P.z*K+o[1];
     if(!transitioning){
-      if(levelIdx===0&&px>395&&px<520&&py<1105&&P.y>2.25){transitioning=true;switchLevel(1,[605,1160,0]);setTimeout(()=>transitioning=false,700);}
+      if(levelIdx===0&&px>395&&px<520&&py<1105&&P.y>2.25){transitioning=true;switchLevel(1,[605,1185,0]);setTimeout(()=>transitioning=false,700);}
       else if(levelIdx===1){const h=LV[1].rooms.find(r=>r.id==='tr2').hole; if(px>h[0]+10&&px<h[0]+h[2]-10&&py>h[1]-4&&py<h[1]+h[3]){transitioning=true;switchLevel(0,[458,1112,3.1416]);setTimeout(()=>transitioning=false,700);}}
     }
     updateRoom();
