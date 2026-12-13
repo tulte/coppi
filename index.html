@@ -171,7 +171,7 @@ const LV=[
    {a:[542,1050],b:[638,1050],t:'door'},
    {a:[274,1050],b:[516,1050],t:'wide'},
    {a:[515,507],b:[705,507],t:'gdoor'},
-   {a:[412,1620],b:[653,1620],t:'french'}
+   {a:[480,1620],b:[585,1620],t:'win'}
   ]},
 { name:'Ebene 2', o:[657,995], groundY:-14-LEVEL_H,
   rooms:[
@@ -303,7 +303,7 @@ const M={
   fabricA:mat('#fff',.9), fabricB:mat('#fff',.9), fabricC:mat('#fff',.95), rug:mat('#fff',1), metal:mat('#fff',.35,.6),
   plant:mat('#fff',.9), pot:mat('#fff',.7), parapet:mat('#d8d1c4',.95), entry:mat('#7b5a3e',.55),
   dark:mat('#1d1d1d',.6), void:mat('#0a0a0a',1), mirror:mat('#cfe0ea',.08,.6),
-  glass:new THREE.MeshStandardMaterial({color:0xcfe6f2,roughness:.05,metalness:.1,transparent:true,opacity:.2,depthWrite:false,side:THREE.DoubleSide}),
+  glass:new THREE.MeshStandardMaterial({color:0xcfe6f2,roughness:.5,metalness:0,transparent:true,opacity:.2,depthWrite:false,side:THREE.DoubleSide}),
   lampM:new THREE.MeshStandardMaterial({color:0xffffff,emissive:0xffe8c0,emissiveIntensity:1.2}),
   shade:new THREE.MeshStandardMaterial({color:0xfff2d8,emissive:0xffd9a0,emissiveIntensity:.55,side:THREE.DoubleSide,roughness:.9}),
   rail:new THREE.MeshStandardMaterial({color:0xdde8ee,roughness:.1,transparent:true,opacity:.28,depthWrite:false,side:THREE.DoubleSide})
@@ -590,13 +590,12 @@ function buildLevel(def,idx){
   if(idx===0){
     withMirror('FU',()=>{
     /* Wohnküche */
-    const dk=rect(578,636,203,102); rug(rect(540,590,280,194));
+    const dk=rect(610,640,141,80); rug(rect(570,605,221,150));
     bx(FU,M.wood,dk.cx,.74,dk.cz,dk.w,.04,dk.d); bx(FU,M.woodDark,dk.cx,.7,dk.cz,dk.w-.3,.05,dk.d-.3,0,false);
     [[-1,-1],[1,-1],[-1,1],[1,1]].forEach(([a,b])=>bx(FU,M.woodDark,dk.cx+a*(dk.w/2-.07),0,dk.cz+b*(dk.d/2-.07),.07,.74,.07,0,false)); own(dk);
-    const cx0=[dk.cx-.6,dk.cx,dk.cx+.6];
+    const cx0=[dk.cx-.33,dk.cx+.33];
     cx0.forEach(x=>{chair(x,dk.z-.28,[0,1]);chair(x,dk.z+dk.d+.28,[0,-1]);});
-    chair(dk.x-.3,dk.cz,[1,0]); chair(dk.x+dk.w+.3,dk.cz,[-1,0]);
-    [-.5,.5].forEach(a=>{cyl(FU,M.metal,dk.cx+a,1.5,dk.cz,.006,.006,1.1,1,1,6); cyl(FU,M.shade,dk.cx+a,1.45,dk.cz,.1,.22,.18);});
+    cyl(FU,M.metal,dk.cx,1.5,dk.cz,.006,.006,1.1,1,1,6); cyl(FU,M.shade,dk.cx,1.45,dk.cz,.16,.3,.2);
     cyl(FU,M.fabricB,dk.cx,.78,dk.cz,.1,.1,.2,1,1,10);
     pot(rect(470,515,40,40).cx,rect(470,515,40,40).cz,1.1);
     });
@@ -966,9 +965,9 @@ function setHQ(on){
       const comp=new THREE.EffectComposer(renderer,rt); comp.setPixelRatio(pr); comp.setSize(w,h);
       comp.addPass(new THREE.RenderPass(scene,camera));
       const sao=new THREE.SAOPass(scene,camera,false,true); sao.params.output=THREE.SAOPass.OUTPUT.Default;
-      sao.params.saoBias=.5; sao.params.saoIntensity=.03; sao.params.saoScale=6; sao.params.saoKernelRadius=26; sao.params.saoMinResolution=0; sao.params.saoBlur=true; sao.params.saoBlurRadius=6; sao.params.saoBlurStdDev=4; sao.params.saoBlurDepthCutoff=.01;
+      sao.params.saoBias=.5; sao.params.saoIntensity=.018; sao.params.saoScale=6; sao.params.saoKernelRadius=26; sao.params.saoMinResolution=0; sao.params.saoBlur=true; sao.params.saoBlurRadius=6; sao.params.saoBlurStdDev=4; sao.params.saoBlurDepthCutoff=.003;
       comp.addPass(sao); HQ.sao=sao;
-      const bloom=new THREE.UnrealBloomPass(new THREE.Vector2(w,h),.14,.6,1.05); comp.addPass(bloom); HQ.bloom=bloom;
+      const bloom=new THREE.UnrealBloomPass(new THREE.Vector2(w,h),.12,.5,1.6); comp.addPass(bloom); HQ.bloom=bloom;
       finalPass=new THREE.ShaderPass({uniforms:{tDiffuse:{value:null},exposure:{value:EXPO}},
         vertexShader:'varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
         fragmentShader:`uniform sampler2D tDiffuse;uniform float exposure;varying vec2 vUv;
